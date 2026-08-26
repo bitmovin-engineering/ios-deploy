@@ -134,6 +134,7 @@ int _timeout = 0;
 int _detectDeadlockTimeout = 0;
 bool _json_output = false;
 bool _json_array_output = false;
+bool _json_array_output_flushed = false;
 NSMutableArray *_json_events = nil;
 NSMutableArray *_file_meta_info = nil;
 int port = 0;    // 0 means "dynamically assigned"
@@ -286,6 +287,13 @@ void NSLogJSON(NSDictionary* jsonDict) {
         } else {
             WriteJSON(jsonDict);
         }
+    }
+}
+
+void FlushJSONArrayOutput(void) {
+    if (_json_array_output && !_json_array_output_flushed) {
+        _json_array_output_flushed = true;
+        WriteJSON(_json_events);
     }
 }
 
@@ -3496,7 +3504,7 @@ void timeout_callback(CFRunLoopTimerRef timer, void *info) {
     {
         // Device detection timeout
         if (_json_array_output) {
-            WriteJSON(_json_events);
+            FlushJSONArrayOutput();
         }
 
         if (!debug) {
@@ -3876,6 +3884,7 @@ int main(int argc, char *argv[]) {
 
     if (_json_array_output) {
         _json_events = [[NSMutableArray alloc] init];
+        atexit(FlushJSONArrayOutput);
     }
 
     if (!app_path && !detect_only && !debugserver_only && !command_only) {
