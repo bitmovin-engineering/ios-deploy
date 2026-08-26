@@ -88,6 +88,7 @@ python -m py_compile src/scripts/*.py && xcodebuild -target ios-deploy && xcodeb
 	  -F, --non-recursively        specify non-recursively walk directory
 	  -S, --symbols                download OS symbols. must specify a directory to store the downloaded symbols
 	  -j, --json                   format output as JSON
+	  --json-array                 format detection output as a JSON array
 	  -k, --key                    keys for the properties of the bundle. Joined by ',' and used only with -B <list_bundle_id> and -j <json>
 	  --custom-script <script>     path to custom python script to execute in lldb
 	  --custom-command <command>   specify additional lldb commands to execute
