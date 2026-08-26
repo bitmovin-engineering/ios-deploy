@@ -133,6 +133,9 @@ int command_pid = -1;
 int _timeout = 0;
 int _detectDeadlockTimeout = 0;
 bool _json_output = false;
+bool _json_array_output = false;
+bool _json_array_output_flushed = false;
+NSMutableArray *_json_events = nil;
 NSMutableArray *_file_meta_info = nil;
 int port = 0;    // 0 means "dynamically assigned"
 pid_t parent = 0;
@@ -263,19 +266,34 @@ void NSLogVerbose(NSString* format, ...) {
     }
 }
 
+void WriteJSON(id jsonObject) {
+    NSError *error;
+    NSData *data = [NSJSONSerialization dataWithJSONObject:jsonObject
+                                                   options:NSJSONWritingPrettyPrinted
+                                                     error:&error];
+    if (data) {
+        NSString *jsonString = [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding];
+        [jsonString writeToFile:@"/dev/stdout" atomically:NO encoding:NSUTF8StringEncoding error:nil];
+        [jsonString release];
+    } else {
+        [@"{\"JSONError\": \"JSON error\"}" writeToFile:@"/dev/stdout" atomically:NO encoding:NSUTF8StringEncoding error:nil];
+    }
+}
+
 void NSLogJSON(NSDictionary* jsonDict) {
     if (_json_output) {
-        NSError *error;
-        NSData *data = [NSJSONSerialization dataWithJSONObject:jsonDict
-                                                           options:NSJSONWritingPrettyPrinted
-                                                             error:&error];
-        if (data) {
-            NSString *jsonString = [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding];
-            [jsonString writeToFile:@"/dev/stdout" atomically:NO encoding:NSUTF8StringEncoding error:nil];
-            [jsonString release];
+        if (_json_array_output) {
+            [_json_events addObject:jsonDict];
         } else {
-            [@"{\"JSONError\": \"JSON error\"}" writeToFile:@"/dev/stdout" atomically:NO encoding:NSUTF8StringEncoding error:nil];
+            WriteJSON(jsonDict);
         }
+    }
+}
+
+void FlushJSONArrayOutput(void) {
+    if (_json_array_output && !_json_array_output_flushed) {
+        _json_array_output_flushed = true;
+        WriteJSON(_json_events);
     }
 }
 
@@ -3485,6 +3503,10 @@ void timeout_callback(CFRunLoopTimerRef timer, void *info) {
     else
     {
         // Device detection timeout
+        if (_json_array_output) {
+            FlushJSONArrayOutput();
+        }
+
         if (!debug) {
             NSLogOut(@"[....] No more devices found.");
         }
@@ -3549,6 +3571,7 @@ void usage(const char* app) {
         @"  -F, --non-recursively        specify non-recursively walk directory\n"
         @"  -S, --symbols                download OS symbols. must specify a directory to store the downloaded symbols\n"
         @"  -j, --json                   format output as JSON\n"
+        @"  --json-array                 format detection output as a JSON array\n"
         @"  -k, --key                    keys for the properties of the bundle. Joined by ',' and used only with -B <list_bundle_id> and -j <json> \n"
         @"  --custom-script <script>     path to custom python script to execute in lldb\n"
         @"  --custom-command <command>   specify additional lldb commands to execute\n"
@@ -3614,6 +3637,7 @@ int main(int argc, char *argv[]) {
         { "error_output", required_argument, NULL, 'E' },
         { "detect_deadlocks", required_argument, NULL, 1000 },
         { "json", no_argument, NULL, 'j'},
+        { "json-array", no_argument, NULL, 1013},
         { "app_deltas", required_argument, NULL, 'A'},
         { "file_system", no_argument, NULL, 'f'},
         { "non-recursively", no_argument, NULL, 'F'},
@@ -3778,6 +3802,10 @@ int main(int argc, char *argv[]) {
         case 'j':
             _json_output = true;
             break;
+        case 1013:
+            _json_output = true;
+            _json_array_output = true;
+            break;
         case 'A':
             app_deltas = resolve_path(optarg);
             break;
@@ -3847,6 +3875,16 @@ int main(int argc, char *argv[]) {
     if (debugserver_only && (args || envs)) {
         usage(argv[0]);
         on_error(@"The --args and --envs options can not be combined with --nolldb.");
+    }
+
+    if (_json_array_output && !detect_only) {
+        usage(argv[0]);
+        on_error(@"The --json-array option can only be used with --detect.");
+    }
+
+    if (_json_array_output) {
+        _json_events = [[NSMutableArray alloc] init];
+        atexit(FlushJSONArrayOutput);
     }
 
     if (!app_path && !detect_only && !debugserver_only && !command_only) {
