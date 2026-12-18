@@ -2,7 +2,7 @@ class IosDeployBitmovin < Formula
   desc "Install and debug iPhone apps from the command-line (Bitmovin fork)"
   homepage "https://github.com/bitmovin-engineering/ios-deploy"
   license all_of: ["GPL-3.0-or-later", "BSD-3-Clause"]
-  head "ssh://git@github.com/bitmovin-engineering/ios-deploy.git"
+  head "https://github.com/bitmovin-engineering/ios-deploy.git"
 
   depends_on xcode: :build
   depends_on :macos
