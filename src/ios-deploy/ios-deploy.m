@@ -42,6 +42,7 @@
     command script import \"{python_file_path}\"\n\
     command script add -f {python_command}.connect_command connect\n\
     command script add -s asynchronous -f {python_command}.run_command run\n\
+    command alias r run\n\
     command script add -s asynchronous -f {python_command}.autoexit_command autoexit\n\
     command script add -s asynchronous -f {python_command}.safequit_command safequit\n\
     connect\n\
@@ -1322,7 +1323,7 @@ ServiceConnRef start_remote_debug_server(AMDeviceRef device) {
                 NSLogOut(@"Waiting for the device to scan mounted image");
                 sleep(1);
                 break;
-            case 0x800002d:
+            case 0xe800002d:
                 NSLogOut(@"Reconnecting to device");
                 // We dont call AMDeviceStopSession as we cannot send any messages anymore
                 check_error(AMDeviceDisconnect(device));
